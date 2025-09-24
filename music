@@ -1,0 +1,55 @@
+npm install discord.js @discordjs/voice play-dl
+// index.js
+const { Client, GatewayIntentBits } = require('discord.js');
+const { joinVoiceChannel, createAudioPlayer, createAudioResource, AudioPlayerStatus } = require('@discordjs/voice');
+const play = require('play-dl');
+
+const client = new Client({
+  intents: [
+    GatewayIntentBits.Guilds,
+    GatewayIntentBits.GuildVoiceStates,
+    GatewayIntentBits.GuildMessages,
+    GatewayIntentBits.MessageContent
+  ]
+});
+
+const prefix = '!';
+
+client.once('ready', () => {
+  console.log(`🎶 Logged in as ${client.user.tag}`);
+});
+
+client.on('messageCreate', async message => {
+  if (!message.content.startsWith(prefix) || message.author.bot) return;
+
+  const [cmd, ...args] = message.content.slice(prefix.length).trim().split(/ +/);
+
+  if (cmd === 'play') {
+    const url = args[0];
+    if (!url) return message.reply('Please provide a YouTube link.');
+
+    const voiceChannel = message.member.voice.channel;
+    if (!voiceChannel) return message.reply('Join a voice channel first!');
+
+    const stream = await play.stream(url);
+    const resource = createAudioResource(stream.stream, { inputType: stream.type });
+    const player = createAudioPlayer();
+
+    const connection = joinVoiceChannel({
+      channelId: voiceChannel.id,
+      guildId: message.guild.id,
+      adapterCreator: message.guild.voiceAdapterCreator
+    });
+
+    player.play(resource);
+    connection.subscribe(player);
+
+    player.on(AudioPlayerStatus.Idle, () => {
+      connection.destroy();
+    });
+
+    message.reply(`🎶 Now playing: ${url}`);
+  }
+});
+
+client.login('MTQyMDI0NTkwOTAxODc3NTYwMg');
